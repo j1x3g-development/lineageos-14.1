@@ -1,0 +1,96 @@
+name: Publish LineageOS 14.1 for j1x3g
+
+on:
+  repository_dispatch:
+    types: [build-success]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Resolve build run
+        id: meta
+        env:
+          RUN_ID: ${{ github.event.client_payload.run_id }}
+          RUN_NUMBER: ${{ github.event.client_payload.run_number }}
+          BUILD_REPOSITORY: ${{ github.event.client_payload.repository }}
+        run: |
+          if [ -z "$RUN_ID" ] || [ -z "$RUN_NUMBER" ] || [ -z "$BUILD_REPOSITORY" ]; then
+            echo "Missing build run id, run number or repository"
+            exit 1
+          fi
+
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "run_number=$RUN_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "repository=$BUILD_REPOSITORY" >> "$GITHUB_OUTPUT"
+
+      - name: Download ROM artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: lineage-14.1-j1x3g
+          path: release-assets
+          repository: ${{ steps.meta.outputs.repository }}
+          run-id: ${{ steps.meta.outputs.run_id }}
+          github-token: ${{ secrets.RELEASE_TOKEN }}
+
+      - name: Resolve release metadata
+        id: release
+        env:
+          RUN_NUMBER: ${{ steps.meta.outputs.run_number }}
+        run: |
+          shopt -s nullglob
+          files=(release-assets/*.zip)
+
+          if [ "${#files[@]}" -ne 1 ]; then
+            echo "Expected exactly one ZIP file, found: ${#files[@]}"
+            ls -la release-assets
+            exit 1
+          fi
+
+          FILENAME="$(basename "${files[0]}")"
+          ZIP="release-assets/${FILENAME}"
+          DATE="$(echo "$FILENAME" | cut -d- -f3)"
+
+          if ! echo "$DATE" | grep -Eq '^[0-9]{8}$'; then
+            echo "Could not parse build date from ${FILENAME}"
+            exit 1
+          fi
+
+          TAG="r${RUN_NUMBER}"
+          RELEASE_NAME="${DATE}-${TAG}"
+          SHA256="$(sha256sum "$ZIP")"
+
+          echo "zip=$ZIP" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "release_name=$RELEASE_NAME" >> "$GITHUB_OUTPUT"
+          echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
+
+      - name: Create Release
+        uses: svenstaro/upload-release-action@v2
+        with:
+          file: ${{ steps.release.outputs.zip }}
+          tag: ${{ steps.release.outputs.tag }}
+          release_name: ${{ steps.release.outputs.release_name }}
+          overwrite: true
+          body: |
+            <p align="center">
+              <img src="https://i.imgur.com/k5tUT1V.png" alt="LineageOS" width="240" />
+            </p>
+
+            <h3 align="center">LineageOS 14.1 for Samsung Galaxy J1 (2016)</h3>
+
+            ### SHA-256 Checksums
+
+            ```text
+            ${{ steps.release.outputs.sha256 }}
+            ```
+
+            - [How to install](https://github.com/${{ github.repository }}/blob/main/README.md#installation)
