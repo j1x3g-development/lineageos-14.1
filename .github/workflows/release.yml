@@ -3,6 +3,21 @@ name: Publish LineageOS 14.1 for j1x3g
 on:
   repository_dispatch:
     types: [build-success]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Build workflow run ID
+        required: true
+        type: string
+      run_number:
+        description: Build workflow run number
+        required: true
+        type: string
+      repository:
+        description: Build repository (owner/name)
+        required: true
+        default: j1x3g-development/j1x3g-build
+        type: string
 
 permissions:
   contents: write
@@ -19,9 +34,9 @@ jobs:
       - name: Resolve build run
         id: meta
         env:
-          RUN_ID: ${{ github.event.client_payload.run_id }}
-          RUN_NUMBER: ${{ github.event.client_payload.run_number }}
-          BUILD_REPOSITORY: ${{ github.event.client_payload.repository }}
+          RUN_ID: ${{ github.event_name == 'workflow_dispatch' && inputs.run_id || github.event.client_payload.run_id }}
+          RUN_NUMBER: ${{ github.event_name == 'workflow_dispatch' && inputs.run_number || github.event.client_payload.run_number }}
+          BUILD_REPOSITORY: ${{ github.event_name == 'workflow_dispatch' && inputs.repository || github.event.client_payload.repository }}
         run: |
           if [ -z "$RUN_ID" ] || [ -z "$RUN_NUMBER" ] || [ -z "$BUILD_REPOSITORY" ]; then
             echo "Missing build run id, run number or repository"
