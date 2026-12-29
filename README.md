@@ -15,7 +15,7 @@
 
 ### Download
 
-- Latest builds: [GitHub Releases](https://github.com/j1x3g-development/lineage-14.1/releases/latest)
+- Latest builds: [GitHub Releases](https://github.com/j1x3g-development/lineageos-14.1/releases/latest)
 - CI artifacts (kept for 90 days): [GitHub Actions](https://github.com/j1x3g-development/j1x3g-build/actions)
 
 ### Installation
